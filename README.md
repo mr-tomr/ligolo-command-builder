@@ -18,8 +18,8 @@ Just download `index.html` and open it in any modern browser (double-click it, o
 
 ## What it does
 
-1. **Collects your lab topology** — operator OS, pivot OS, operator IP, Ligolo proxy port, pivot IP, pivot's internal IP, remote network(s) in CIDR, a validation target/port, certificate mode, TUN interface name, and paths to the `proxy`/`agent` binaries.
-2. **Validates input** — IPv4 addresses, CIDR ranges, port ranges, and TUN interface name are checked client-side before anything is generated, with inline error messages.
+1. **Collects your lab topology** — operator OS, pivot OS, operator IP, Ligolo proxy port, pivot IP, pivot's internal IP, remote network(s) in CIDR, a validation target/port, certificate mode (self-signed, Let's Encrypt autocert, or provided cert/key files), optional certificate fingerprint, TUN interface name, and paths to the `proxy`/`agent` binaries.
+2. **Validates input** — IPv4 addresses, CIDR ranges, port ranges, TUN interface name, certificate files and fingerprint format are checked client-side before anything is generated, with inline error messages.
 3. **Generates the full command sequence**, tailored to your chosen operator/pivot OS combination:
    - Start the Ligolo-ng proxy (operator)
    - Start the Ligolo-ng agent (pivot)
@@ -40,9 +40,9 @@ Just download `index.html` and open it in any modern browser (double-click it, o
 |---|---|---|---|
 | Linux | `ip tuntap add` / `ip link set up` | `ip route add <cidr> dev <tun>` | Fully automatable — no manual placeholders |
 | macOS | Placeholder guidance (macOS assigns `utun*` names automatically, so the tool can't predict the name) | `route -n add -net <cidr> -interface <TUN_INTERFACE>` | Substitute the real `utunN` name Ligolo reports |
-| Windows | Placeholder guidance (adapter creation varies by Ligolo version) | `route ADD <network> MASK <dotted-mask> <TUN_GATEWAY>` | Netmask is computed automatically from your CIDR prefix; `<TUN_GATEWAY>` must be filled in from `ipconfig` output once the tunnel is up, since Ligolo assigns it at runtime |
+| Windows | Placeholder guidance (install the Wintun driver with `wintun.dll` beside the binaries) | `route ADD <network> MASK <dotted-mask> 0.0.0.0 IF <INTERFACE_IDX>` | Netmask is computed automatically from your CIDR prefix; `<INTERFACE_IDX>` is the tunnel adapter index from `netsh int ipv4 show interfaces` |
 
-Agent connect commands and certificate flags (`-selfcert` / `-ignore-cert`) adjust automatically based on pivot OS and certificate mode.
+Agent connect commands and certificate flags adjust automatically: self-signed mode uses `-selfcert` and, unless a fingerprint is pinned with `-accept-fingerprint`, `-ignore-cert`; Let's Encrypt mode uses `-autocert`; managed mode injects `-certfile`/`-keyfile`. Windows operator/pivot paths are switched to `proxy.exe`/`agent.exe` automatically.
 
 ## Why this is safe to run
 
@@ -58,4 +58,4 @@ Issues and PRs welcome — in particular, additional OS combinations, more valid
 
 ## License
 
-MIT (add a `LICENSE` file if you want this formalized before publishing).
+MIT — see [LICENSE](LICENSE).

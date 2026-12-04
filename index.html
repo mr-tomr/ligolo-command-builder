@@ -459,14 +459,36 @@
             <label for="certMode">Certificate Mode</label>
             <select id="certMode">
               <option value="selfcert">Self-signed / lab</option>
-              <option value="managed">Managed certificate</option>
+              <option value="autocert">Let's Encrypt (autocert)</option>
+              <option value="managed">Managed certificate (provided files)</option>
             </select>
+          </div>
+
+          <div class="field full cert-files">
+            <label for="certFile">TLS Certificate File</label>
+            <input id="certFile" placeholder="/path/to/cert.pem" />
+            <span class="hint">Used only in managed certificate mode.</span>
+            <div class="error" id="certFileError"></div>
+          </div>
+
+          <div class="field full cert-files">
+            <label for="keyFile">TLS Private Key File</label>
+            <input id="keyFile" placeholder="/path/to/key.pem" />
+            <span class="hint">Used only in managed certificate mode.</span>
+            <div class="error" id="keyFileError"></div>
+          </div>
+
+          <div class="field full selfcert-only">
+            <label for="fingerprint">Certificate Fingerprint</label>
+            <input id="fingerprint" placeholder="64 hex characters (optional)" />
+            <span class="hint">Optional. When set, the agent validates the self-signed certificate with -accept-fingerprint instead of -ignore-cert.</span>
+            <div class="error" id="fingerprintError"></div>
           </div>
 
           <div class="field">
             <label for="tunName">TUN Interface</label>
             <input id="tunName" value="ligolo" />
-            <span class="hint">Linux operator interface name.</span>
+            <span class="hint">Linux operator interface name (ignored on Windows/macOS).</span>
             <div class="error" id="tunNameError"></div>
           </div>
 
@@ -514,12 +536,28 @@
       testTarget: $("testTarget"),
       testPort: $("testPort"),
       certMode: $("certMode"),
+      certFile: $("certFile"),
+      keyFile: $("keyFile"),
+      fingerprint: $("fingerprint"),
       tunName: $("tunName"),
       proxyPath: $("proxyPath"),
       agentPath: $("agentPath")
     };
 
     let latestReportText = "";
+
+    function updateCertFields() {
+      const mode = fields.certMode.value;
+      document.querySelectorAll(".cert-files").forEach(el => {
+        el.style.display = mode === "managed" ? "" : "none";
+      });
+      document.querySelectorAll(".selfcert-only").forEach(el => {
+        el.style.display = mode === "selfcert" ? "" : "none";
+      });
+    }
+
+    fields.certMode.addEventListener("change", updateCertFields);
+    updateCertFields();
 
     function buildReportNarrative(config) {
       const {
@@ -530,7 +568,12 @@
       const operatorLabel = operatorOs === "linux" ? "Linux/Kali" :
                             operatorOs === "macos" ? "macOS" : "Windows";
       const pivotLabel = pivotOs === "windows" ? "Windows" : "Linux";
-      const certLabel = certMode === "selfcert" ? "a self-signed lab certificate" : "the configured managed certificate";
+      const certLabel = certMode === "selfcert" ? "a self-signed lab certificate" :
+                        certMode === "autocert" ? "an automatically requested Let's Encrypt certificate" :
+                        "a managed certificate supplied with --certfile/--keyfile";
+      const fingerprintNote = config.fingerprint
+        ? ` The agent pinned the proxy's self-signed certificate fingerprint rather than disabling validation.`
+        : "";
       const pivotText = pivotIp === "<PIVOT_IP>" ? "the designated pivot system" : `the pivot system at ${pivotIp}`;
       const internalText = pivotInternalIp === "<PIVOT_INTERNAL_IP>"
         ? "its internal network interface"
@@ -548,7 +591,7 @@ The tester identified the remote network scope available through the pivot as ${
 
 The tester then started the Ligolo-ng proxy on the operator system and configured it to listen for the pivot connection on TCP port ${port}. The proxy was configured to use ${certLabel}.
 
-Next, the tester started the Ligolo-ng agent on ${pivotText} and directed the agent to establish an outbound connection to ${operatorIp}:${port}. The tester verified that the agent successfully established a session with the Ligolo-ng proxy.
+Next, the tester started the Ligolo-ng agent on ${pivotText} and directed the agent to establish an outbound connection to ${operatorIp}:${port}.${fingerprintNote} The tester verified that the agent successfully established a session with the Ligolo-ng proxy.
 
 After the agent connected, the tester selected the corresponding Ligolo-ng session and reviewed the interfaces visible from the pivot. This step was used to verify that the expected internal network path was available before routing operator traffic through the tunnel.
 
@@ -578,7 +621,8 @@ Tunnel Interface: ${tun}
 Remote Network(s): ${networks.join(", ")}
 Validation Target: ${target}
 Validation TCP Port: ${testPort}
-Certificate Mode: ${certMode === "selfcert" ? "Self-signed / lab" : "Managed certificate"}
+Certificate Mode: ${certMode === "selfcert" ? "Self-signed / lab" : certMode === "autocert" ? "Let's Encrypt (autocert)" : "Managed certificate (provided files)"}
+Pinned Fingerprint: ${config.fingerprint ? "Yes" : "No"}
 
 Reporting Note
 --------------
@@ -658,6 +702,9 @@ This activity established a routed Ligolo-ng tunnel through the designated pivot
         "remoteNetworksError",
         "testTargetError",
         "testPortError",
+        "certFileError",
+        "keyFileError",
+        "fingerprintError",
         "tunNameError"
       ].forEach(id => setError(id, ""));
     }
@@ -721,12 +768,31 @@ This activity established a routed Ligolo-ng tunnel through the designated pivot
         ok = false;
       }
 
-      if (!fields.tunName.value.trim()) {
-        setError("tunNameError", "TUN interface name is required.");
+      const certMode = fields.certMode.value;
+      if (certMode === "managed") {
+        if (!fields.certFile.value.trim()) {
+          setError("certFileError", "Certificate file is required in managed mode.");
+          ok = false;
+        }
+        if (!fields.keyFile.value.trim()) {
+          setError("keyFileError", "Private key file is required in managed mode.");
+          ok = false;
+        }
+      }
+
+      if (fields.fingerprint.value.trim() && !/^[0-9a-fA-F]{64}$/.test(fields.fingerprint.value.trim())) {
+        setError("fingerprintError", "Fingerprint must be 64 hex characters.");
         ok = false;
-      } else if (!isSafeInterfaceName(fields.tunName.value.trim())) {
-        setError("tunNameError", "Use only letters, numbers, underscore, dash, or period.");
-        ok = false;
+      }
+
+      if (fields.operatorOs.value === "linux") {
+        if (!fields.tunName.value.trim()) {
+          setError("tunNameError", "TUN interface name is required.");
+          ok = false;
+        } else if (!isSafeInterfaceName(fields.tunName.value.trim())) {
+          setError("tunNameError", "Use only letters, numbers, underscore, dash, or period.");
+          ok = false;
+        }
       }
 
       return ok;
@@ -795,33 +861,41 @@ This activity established a routed Ligolo-ng tunnel through the designated pivot
       const target = fields.testTarget.value.trim() || "<TARGET_IP>";
       const testPort = fields.testPort.value.trim() || "445";
       const tun = fields.tunName.value.trim();
-      const proxy = fields.proxyPath.value.trim() || "./proxy";
-      const agent = fields.agentPath.value.trim() || "./agent";
+      let proxy = fields.proxyPath.value.trim() || "./proxy";
+      let agent = fields.agentPath.value.trim() || "./agent";
       const certMode = fields.certMode.value;
+      const certFile = fields.certFile.value.trim();
+      const keyFile = fields.keyFile.value.trim();
+      const fingerprint = fields.fingerprint.value.trim();
+
+      if (operatorOs === "windows" && proxy === "./proxy") proxy = ".\\proxy.exe";
+      if (pivotOs === "windows" && agent === "./agent") agent = ".\\agent.exe";
 
       latestReportText = buildReportNarrative({
         operatorOs, pivotOs, operatorIp, port, pivotIp, pivotInternalIp,
-        networks, target, testPort, tun, certMode
+        networks, target, testPort, tun, certMode, fingerprint
       });
       $("downloadReportBtn").disabled = false;
 
       let proxyCommand = `${proxy}`;
       if (certMode === "selfcert") {
         proxyCommand += ` -selfcert`;
+      } else if (certMode === "autocert") {
+        proxyCommand += ` -autocert`;
+      } else if (certMode === "managed") {
+        proxyCommand += ` -certfile ${certFile} -keyfile ${keyFile}`;
       }
       proxyCommand += ` -laddr 0.0.0.0:${port}`;
 
       let agentCommand;
       if (pivotOs === "windows") {
-        let winAgent = agent;
-        if (winAgent === "./agent") winAgent = ".\\agent.exe";
-        agentCommand = `${winAgent} -connect ${operatorIp}:${port}`;
+        agentCommand = `${agent} -connect ${operatorIp}:${port}`;
       } else {
         agentCommand = `chmod +x ${agent}\n${agent} -connect ${operatorIp}:${port}`;
       }
 
       if (certMode === "selfcert") {
-        agentCommand += ` -ignore-cert`;
+        agentCommand += fingerprint ? ` -accept-fingerprint ${fingerprint}` : ` -ignore-cert`;
       }
 
       let tunCommands = "";
@@ -873,7 +947,7 @@ route -n get ${target}`;
         routeCommands = networks
           .map(net => {
             const { network, mask } = cidrToNetworkAndMask(net);
-            return `route ADD ${network} MASK ${mask} <TUN_GATEWAY>`;
+            return `route ADD ${network} MASK ${mask} 0.0.0.0 IF <INTERFACE_IDX>`;
           })
           .join("\n");
 
@@ -994,6 +1068,10 @@ ${networks.join("\n")}`
       fields.testTarget.value = "10.10.20.25";
       fields.testPort.value = "445";
       fields.certMode.value = "selfcert";
+      fields.certFile.value = "";
+      fields.keyFile.value = "";
+      fields.fingerprint.value = "";
+      updateCertFields();
       fields.tunName.value = "ligolo";
       fields.proxyPath.value = "./proxy";
       fields.agentPath.value = "./agent";
@@ -1008,6 +1086,11 @@ ${networks.join("\n")}`
       fields.remoteNetworks.value = "";
       fields.testTarget.value = "";
       fields.testPort.value = "445";
+      fields.certMode.value = "selfcert";
+      fields.certFile.value = "";
+      fields.keyFile.value = "";
+      fields.fingerprint.value = "";
+      updateCertFields();
       fields.tunName.value = "ligolo";
       fields.proxyPath.value = "./proxy";
       fields.agentPath.value = "./agent";
