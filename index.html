@@ -962,24 +962,37 @@ Test-NetConnection ${target} -Port ${testPort}`;
           .join("\n");
       }
 
-      const ligoloConsole =
+      let ligoloConsole =
 `session
 ifconfig
 start`;
 
-      const verifyCommands = operatorOs === "windows"
+      let verifyCommands = operatorOs === "windows"
         ? `Test-NetConnection ${target} -Port ${testPort}`
         : `ping -c 3 ${target}
 nc -vz ${target} ${testPort}
 ${operatorOs === "linux" ? `ip route get ${target}` : `route -n get ${target}`}`;
 
-      const toolExamples = operatorOs === "windows"
+      let toolExamples = operatorOs === "windows"
         ? `# Examples after routing is confirmed
 curl http://${target}/`
         : `# Examples after routing is confirmed
 nmap -sT -Pn ${target}
 curl http://${target}/
 nc -vz ${target} ${testPort}`;
+
+      const hostHeader = (label, ip, os) =>
+        `${os === "windows" ? "REM" : "#"} Run on ${label} (${ip})\n`;
+
+      proxyCommand = hostHeader("Operator", operatorIp, operatorOs) + proxyCommand;
+      agentCommand = hostHeader("Pivot", pivotIp, pivotOs) + agentCommand;
+      tunCommands = hostHeader("Operator", operatorIp, operatorOs) + tunCommands;
+      routeCommands = hostHeader("Operator", operatorIp, operatorOs) + routeCommands;
+      ligoloConsole = hostHeader("Operator — Ligolo proxy console", operatorIp, operatorOs) + ligoloConsole;
+      routeVerify = hostHeader("Operator", operatorIp, operatorOs) + routeVerify;
+      verifyCommands = hostHeader("Operator", operatorIp, operatorOs) + verifyCommands;
+      toolExamples = hostHeader("Operator", operatorIp, operatorOs) + toolExamples;
+      cleanupCommands = hostHeader("Operator + Pivot", `${operatorIp} + ${pivotIp}`, operatorOs) + cleanupCommands;
 
       const summaryHtml = `
         <div class="summary">
@@ -1023,11 +1036,11 @@ ${networks.join("\n")}`
         cmdSection("2. Pivot — Start Ligolo Agent", agentCommand, "cmdAgent") +
         cmdSection("3. Operator — Create / Verify Tunnel Interface", tunCommands, "cmdTun") +
         cmdSection("4. Operator — Add Remote Routes", routeCommands, "cmdRoutes") +
-        cmdSection("5. Ligolo Console — Select Session and Start Tunnel", ligoloConsole, "cmdConsole") +
+        cmdSection("5. Operator — Ligolo Console: Select Session and Start Tunnel", ligoloConsole, "cmdConsole") +
         cmdSection("6. Operator — Verify Routing", routeVerify, "cmdRouteVerify") +
         cmdSection("7. Operator — Test Connectivity", verifyCommands, "cmdVerify") +
-        cmdSection("8. Example Routed Tool Usage", toolExamples, "cmdTools") +
-        cmdSection("9. Cleanup", cleanupCommands, "cmdCleanup");
+        cmdSection("8. Operator — Example Routed Tool Usage", toolExamples, "cmdTools") +
+        cmdSection("9. Operator + Pivot — Cleanup", cleanupCommands, "cmdCleanup");
 
       document.querySelectorAll("[data-copy]").forEach(btn => {
         btn.addEventListener("click", async () => {

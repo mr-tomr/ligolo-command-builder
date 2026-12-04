@@ -32,7 +32,8 @@ Just download `index.html` and open it in any modern browser (double-click it, o
    - Cleanup commands to tear everything back down
 4. **"Load Example"** fills in a complete, valid sample lab configuration so you can see the tool work end-to-end before typing your own values.
 5. **"Download Steps Taken"** exports a narrative `.txt` report (dated filename) describing what was done in plain prose plus a configuration summary — meant to be pasted straight into an assessment report.
-6. Every generated command block has a **Copy** button (uses the Clipboard API).
+6. Every generated command block is prefixed with a `# Run on <host> (<ip>)` line (or `REM ...` on Windows) and each step title names the host, so it is unambiguous where each command belongs.
+7. Every generated command block has a **Copy** button (uses the Clipboard API).
 
 ## OS-specific behavior
 
