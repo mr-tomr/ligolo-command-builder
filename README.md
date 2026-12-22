@@ -29,11 +29,16 @@ Just download `index.html` and open it in any modern browser (double-click it, o
    - Verify routing
    - Test connectivity to a target through the tunnel
    - Example tool usage once routing is confirmed (nmap/curl/nc, or PowerShell equivalents on Windows)
+   - Optional RustHound-CE step: a ready-to-run `rusthound-ce` command (correct long flags below) that collects AD data straight through the tunnel
    - Cleanup commands to tear everything back down
 4. **"Load Example"** fills in a complete, valid sample lab configuration so you can see the tool work end-to-end before typing your own values.
 5. **"Download Steps Taken"** exports a narrative `.txt` report (dated filename) describing what was done in plain prose plus a configuration summary — meant to be pasted straight into an assessment report.
 6. Every generated command block is prefixed with a `# Run on <host> (<ip>)` line (or `REM ...` on Windows) and each step title names the host, so it is unambiguous where each command belongs.
 7. Every generated command block has a **Copy** button (uses the Clipboard API).
+
+## RustHound-CE integration
+
+Fill in the optional **RustHound-CE** section (domain, LDAP username, auth method, DC IP, etc.) and the generated steps gain a runnable `rusthound-ce` command placed after connectivity is confirmed. It always uses the tool's canonical long flags — `--domain`, `--ldapusername`, `--ldappassword`, `--ldapip`, `--hashes`, `--kerberos`, `--ldaps`, `--collectionmethod`, `--output`, `--zip` — so it matches current RustHound-CE releases (the short `-d/-u/-p` forms still work but the long names are unambiguous). Passwords and NTLM hashes are shell-quoted. Leave the domain blank to skip the step entirely. See [RustHound-CE](https://github.com/g0h4n/RustHound-CE) for the collector itself.
 
 ## OS-specific behavior
 

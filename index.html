@@ -136,6 +136,29 @@
       min-height: 1em;
     }
 
+    .section-head {
+      grid-column: 1 / -1;
+      font-size: 1rem;
+      margin: 18px 0 2px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .inline-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .inline-check input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
     .actions {
       display: flex;
       gap: 10px;
@@ -379,8 +402,8 @@
       <h1>Ligolo Tunnel Command Builder</h1>
       <p>
         Enter the tunnel details below. The page validates required values and builds the commands for the operator,
-        pivot, routing, Ligolo console, verification, and cleanup steps. This page is entirely client-side and is suitable
-        for static hosting such as Cloudflare Pages.
+        pivot, routing, the Ligolo console (including <code>start</code>), verification, an optional RustHound-CE
+        collection, and cleanup. This page is entirely client-side and is suitable for static hosting.
       </p>
     </section>
 
@@ -501,6 +524,79 @@
             <label for="agentPath">Agent Binary / Command</label>
             <input id="agentPath" value="./agent" />
           </div>
+
+          <h2 class="section-head">RustHound-CE (optional)</h2>
+          <div class="field full">
+            <label for="rhDomain">AD Domain</label>
+            <input id="rhDomain" placeholder="CORP.LOCAL" />
+            <span class="hint">Becomes <code>--domain</code>. Blank disables the RustHound-CE step.</span>
+            <div class="error" id="rhDomainError"></div>
+          </div>
+
+          <div class="field">
+            <label for="rhAuthMode">Auth Method</label>
+            <select id="rhAuthMode">
+              <option value="password">Password</option>
+              <option value="hashes">Pass-the-Hash</option>
+              <option value="kerberos">Kerberos (ccache)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="rhUser">LDAP Username</label>
+            <input id="rhUser" placeholder="jdoe@corp.local" />
+            <span class="hint">Becomes <code>--ldapusername</code>.</span>
+          </div>
+
+          <div class="field rh-pass">
+            <label for="rhPass">LDAP Password</label>
+            <input id="rhPass" placeholder="Password123" />
+            <span class="hint">Becomes <code>--ldappassword</code>.</span>
+          </div>
+
+          <div class="field full rh-hashes">
+            <label for="rhHash">NT Hash</label>
+            <input id="rhHash" placeholder="LMHASH:NTHASH or NTHASH" />
+            <span class="hint">Becomes <code>--hashes</code>.</span>
+            <div class="error" id="rhHashError"></div>
+          </div>
+
+          <div class="field">
+            <label for="rhDcIp">DC IP (--ldapip)</label>
+            <input id="rhDcIp" placeholder="192.168.1.10" />
+            <span class="hint">Becomes <code>--ldapip</code>. Recommended through a tunnel to bypass DNS.</span>
+            <div class="error" id="rhDcIpError"></div>
+          </div>
+
+          <div class="field">
+            <label for="rhOutput">Output Dir</label>
+            <input id="rhOutput" value="./output" />
+            <span class="hint">Becomes <code>--output</code>.</span>
+          </div>
+
+          <div class="field">
+            <label for="rhLdaps">Transport</label>
+            <select id="rhLdaps">
+              <option value="389">LDAP (389)</option>
+              <option value="636">LDAPS (636, --ldaps)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="rhCollection">Collection Method</label>
+            <select id="rhCollection">
+              <option value="All">All</option>
+              <option value="DCOnly">DCOnly</option>
+              <option value="LdapOnly">LdapOnly</option>
+              <option value="Session">Session</option>
+              <option value="LocalGroup">LocalGroup</option>
+            </select>
+            <span class="hint">Becomes <code>--collectionmethod</code>.</span>
+          </div>
+
+          <div class="field full">
+            <label class="inline-check"><input type="checkbox" id="rhZip" checked /> Compress output (<code>--zip</code>)</label>
+          </div>
         </div>
 
         <div class="actions">
@@ -541,8 +637,31 @@
       fingerprint: $("fingerprint"),
       tunName: $("tunName"),
       proxyPath: $("proxyPath"),
-      agentPath: $("agentPath")
+      agentPath: $("agentPath"),
+      rhDomain: $("rhDomain"),
+      rhAuthMode: $("rhAuthMode"),
+      rhUser: $("rhUser"),
+      rhPass: $("rhPass"),
+      rhHash: $("rhHash"),
+      rhDcIp: $("rhDcIp"),
+      rhOutput: $("rhOutput"),
+      rhLdaps: $("rhLdaps"),
+      rhCollection: $("rhCollection"),
+      rhZip: $("rhZip")
     };
+
+    function updateRhAuthFields() {
+      const mode = fields.rhAuthMode.value;
+      document.querySelectorAll(".rh-pass").forEach(el => {
+        el.style.display = mode === "kerberos" ? "none" : "";
+      });
+      document.querySelectorAll(".rh-hashes").forEach(el => {
+        el.style.display = mode === "hashes" ? "" : "none";
+      });
+    }
+
+    fields.rhAuthMode.addEventListener("change", updateRhAuthFields);
+    updateRhAuthFields();
 
     let latestReportText = "";
 
@@ -606,7 +725,7 @@ The tester then verified the operator routing configuration and confirmed that t
 Connectivity validation was performed against ${targetText}${testPort ? ` using TCP port ${testPort}` : ""}. The tester used this validation to confirm that traffic could traverse the Ligolo-ng tunnel and reach services on the remote network.
 
 Once connectivity was established, the tester used standard assessment tooling through the routed tunnel. The tools addressed internal systems normally while the operator routing table transparently directed applicable traffic through Ligolo-ng.
-
+${config.rhDomain ? `\nThrough the established tunnel, the tester ran RustHound-CE against the ${config.rhDomain} domain using ${config.rhAuthMode === "kerberos" ? "Kerberos authentication from a ccache" : config.rhAuthMode === "hashes" ? "pass-the-hash authentication (NTLM)" : "username/password LDAP authentication"}${config.rhDcIp ? `, addressing the domain controller directly at ${config.rhDcIp}` : ""}. The collector wrote BloodHound-compatible JSON${config.rhZip ? " (zipped)" : ""} to ${config.rhOutput} for later import into BloodHound CE.\n` : ""}
 At the completion of tunnel-related testing, the tester removed the temporary remote-network routes and tunnel interface configuration from the operator system.
 
 Configuration Summary
@@ -705,7 +824,10 @@ This activity established a routed Ligolo-ng tunnel through the designated pivot
         "certFileError",
         "keyFileError",
         "fingerprintError",
-        "tunNameError"
+        "tunNameError",
+        "rhDomainError",
+        "rhHashError",
+        "rhDcIpError"
       ].forEach(id => setError(id, ""));
     }
 
@@ -795,6 +917,21 @@ This activity established a routed Ligolo-ng tunnel through the designated pivot
         }
       }
 
+      if (fields.rhDomain.value.trim()) {
+        const mode = fields.rhAuthMode.value;
+        if (mode === "hashes") {
+          const h = fields.rhHash.value.trim();
+          if (!h || !/^([0-9a-fA-F]{32}:)?[0-9a-fA-F]{32}$/.test(h)) {
+            setError("rhHashError", "Provide an NT hash (NTHASH or LMHASH:NTHASH).");
+            ok = false;
+          }
+        }
+        if (fields.rhDcIp.value.trim() && !isIPv4(fields.rhDcIp.value)) {
+          setError("rhDcIpError", "Enter a valid IPv4 address.");
+          ok = false;
+        }
+      }
+
       return ok;
     }
 
@@ -873,7 +1010,12 @@ This activity established a routed Ligolo-ng tunnel through the designated pivot
 
       latestReportText = buildReportNarrative({
         operatorOs, pivotOs, operatorIp, port, pivotIp, pivotInternalIp,
-        networks, target, testPort, tun, certMode, fingerprint
+        networks, target, testPort, tun, certMode, fingerprint,
+        rhDomain: fields.rhDomain.value.trim(),
+        rhAuthMode: fields.rhAuthMode.value,
+        rhDcIp: fields.rhDcIp.value.trim(),
+        rhOutput: fields.rhOutput.value.trim() || "./output",
+        rhZip: fields.rhZip.checked
       });
       $("downloadReportBtn").disabled = false;
 
@@ -981,6 +1123,32 @@ nmap -sT -Pn ${target}
 curl http://${target}/
 nc -vz ${target} ${testPort}`;
 
+      const rhDomain = fields.rhDomain.value.trim();
+      let rusthound = "";
+      if (rhDomain) {
+        const rhAuth = fields.rhAuthMode.value;
+        const rhUser = fields.rhUser.value.trim();
+        const rhPass = fields.rhPass.value.trim();
+        const rhHash = fields.rhHash.value.trim();
+        const rhDcIp = fields.rhDcIp.value.trim();
+        const rhOutput = fields.rhOutput.value.trim() || "./output";
+        const rhCollection = fields.rhCollection.value;
+
+        const parts = ["rusthound-ce", `--domain ${rhDomain}`];
+        if (rhUser) parts.push(`--ldapusername '${rhUser}'`);
+        if (rhAuth === "password" && rhPass) parts.push(`--ldappassword '${rhPass}'`);
+        if (rhAuth === "hashes" && rhHash) parts.push(`--hashes '${rhHash}'`);
+        if (rhAuth === "kerberos") parts.push("--kerberos");
+        if (rhDcIp) parts.push(`--ldapip ${rhDcIp}`);
+        if (fields.rhLdaps.value === "636") parts.push("--ldaps");
+        if (rhCollection && rhCollection !== "All") parts.push(`--collectionmethod ${rhCollection}`);
+        parts.push(`--output ${rhOutput}`);
+        if (fields.rhZip.checked) parts.push("--zip");
+
+        const envLine = rhAuth === "kerberos" ? `export KRB5CCNAME=/tmp/${rhUser || "<user>"}.ccache\n` : "";
+        rusthound = envLine + parts.join(" \\\n  ");
+      }
+
       const hostHeader = (label, ip, os) =>
         `${os === "windows" ? "REM" : "#"} Run on ${label} (${ip})\n`;
 
@@ -992,6 +1160,7 @@ nc -vz ${target} ${testPort}`;
       routeVerify = hostHeader("Operator", operatorIp, operatorOs) + routeVerify;
       verifyCommands = hostHeader("Operator", operatorIp, operatorOs) + verifyCommands;
       toolExamples = hostHeader("Operator", operatorIp, operatorOs) + toolExamples;
+      if (rusthound) rusthound = hostHeader("Operator — via tunnel", operatorIp, operatorOs) + rusthound;
       cleanupCommands = hostHeader("Operator + Pivot", `${operatorIp} + ${pivotIp}`, operatorOs) + cleanupCommands;
 
       const summaryHtml = `
@@ -1028,10 +1197,7 @@ ${networks.join("\n")}`
         </div>
       `;
 
-      $("output").innerHTML =
-        summaryHtml +
-        topology +
-        progressHtml +
+      let sections =
         cmdSection("1. Operator — Start Ligolo Proxy", proxyCommand, "cmdProxy") +
         cmdSection("2. Pivot — Start Ligolo Agent", agentCommand, "cmdAgent") +
         cmdSection("3. Operator — Create / Verify Tunnel Interface", tunCommands, "cmdTun") +
@@ -1039,8 +1205,15 @@ ${networks.join("\n")}`
         cmdSection("5. Operator — Ligolo Console: Select Session and Start Tunnel", ligoloConsole, "cmdConsole") +
         cmdSection("6. Operator — Verify Routing", routeVerify, "cmdRouteVerify") +
         cmdSection("7. Operator — Test Connectivity", verifyCommands, "cmdVerify") +
-        cmdSection("8. Operator — Example Routed Tool Usage", toolExamples, "cmdTools") +
-        cmdSection("9. Operator + Pivot — Cleanup", cleanupCommands, "cmdCleanup");
+        cmdSection("8. Operator — Example Routed Tool Usage", toolExamples, "cmdTools");
+
+      if (rusthound) {
+        sections += cmdSection("9. Operator — Run RustHound-CE Through Tunnel", rusthound, "cmdRusthound");
+      }
+
+      sections += cmdSection(`${rusthound ? "10" : "9"}. Operator + Pivot — Cleanup`, cleanupCommands, "cmdCleanup");
+
+      $("output").innerHTML = summaryHtml + topology + progressHtml + sections;
 
       document.querySelectorAll("[data-copy]").forEach(btn => {
         btn.addEventListener("click", async () => {
@@ -1088,6 +1261,17 @@ ${networks.join("\n")}`
       fields.tunName.value = "ligolo";
       fields.proxyPath.value = "./proxy";
       fields.agentPath.value = "./agent";
+      fields.rhDomain.value = "CORP.LOCAL";
+      fields.rhAuthMode.value = "password";
+      fields.rhUser.value = "jdoe@corp.local";
+      fields.rhPass.value = "Password123";
+      fields.rhHash.value = "";
+      fields.rhDcIp.value = "10.10.20.10";
+      fields.rhOutput.value = "./output";
+      fields.rhLdaps.value = "389";
+      fields.rhCollection.value = "All";
+      fields.rhZip.checked = true;
+      updateRhAuthFields();
       generate();
     });
 
@@ -1107,6 +1291,17 @@ ${networks.join("\n")}`
       fields.tunName.value = "ligolo";
       fields.proxyPath.value = "./proxy";
       fields.agentPath.value = "./agent";
+      fields.rhDomain.value = "";
+      fields.rhAuthMode.value = "password";
+      fields.rhUser.value = "";
+      fields.rhPass.value = "";
+      fields.rhHash.value = "";
+      fields.rhDcIp.value = "";
+      fields.rhOutput.value = "./output";
+      fields.rhLdaps.value = "389";
+      fields.rhCollection.value = "All";
+      fields.rhZip.checked = true;
+      updateRhAuthFields();
       clearErrors();
       latestReportText = "";
       $("downloadReportBtn").disabled = true;

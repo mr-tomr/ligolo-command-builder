@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ligolo Tunnel Command Builder</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2b;
+      --panel-2: #182236;
+      --text: #eaf0ff;
+      --muted: #9fb0cf;
+      --accent: #6ea8fe;
+      --accent-2: #8bd3ff;
+      --danger: #ff6b6b;
+      --ok: #7ee787;
+      --border: #2a3a59;
+      --code: #08111f;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #0a0f1d 0%, #0d1423 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 20px 56px;
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+
+    .hero {
+      margin-bottom: 24px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.8rem, 3vw, 2.8rem);
+      margin-bottom: 8px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 820px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 0.9fr) minmax(420px, 1.4fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(18, 26, 43, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.2);
+    }
+
+    .panel h2 {
+      font-size: 1.2rem;
+      margin-bottom: 16px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 6px;
+      font-size: 0.92rem;
+    }
+
+    .hint {
+      display: block;
+      color: var(--muted);
+      font-size: 0.79rem;
+      margin-top: 5px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    textarea {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(110, 168, 254, .12);
+    }
+
+    .invalid {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 0 3px rgba(255, 107, 107, .10) !important;
+    }
+
+    .error {
+      color: var(--danger);
+      font-size: 0.78rem;
+      margin-top: 5px;
+      min-height: 1em;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #08111f;
+    }
+
+    .secondary {
+      background: #24324e;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .danger-btn {
+      background: #3a2029;
+      color: #ffd6d6;
+      border: 1px solid #66323f;
+    }
+
+    .status {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    .status.error-box {
+      display: block;
+      background: rgba(255,107,107,.08);
+      border: 1px solid rgba(255,107,107,.35);
+      color: #ffd1d1;
+    }
+
+    .status.ok-box {
+      display: block;
+      background: rgba(126,231,135,.08);
+      border: 1px solid rgba(126,231,135,.35);
+      color: #d4ffd8;
+    }
+
+    .output-empty {
+      color: var(--muted);
+      line-height: 1.6;
+      padding: 6px 0 2px;
+    }
+
+    .cmd-section {
+      margin-bottom: 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #10192a;
+    }
+
+    .cmd-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .cmd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #17233a;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cmd-title {
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+
+    .cmd-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cmd-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .cmd-check input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--ok);
+      cursor: pointer;
+    }
+
+    .cmd-section.done {
+      border-color: rgba(126,231,135,.4);
+    }
+
+    .cmd-section.done .cmd-head {
+      background: rgba(126,231,135,.08);
+    }
+
+    .cmd-section.done .cmd-check {
+      color: var(--ok);
+    }
+
+    .copy-btn {
+      font-size: 0.78rem;
+      padding: 7px 10px;
+      background: #253654;
+      color: var(--text);
+      border: 1px solid #355078;
+    }
+
+    .progress-wrap {
+      position: sticky;
+      top: 12px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 10px 14px;
+      background: rgba(18,26,43,.92);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: #0f1626;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width .2s ease;
+    }
+
+    .progress-text {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px;
+      background: var(--code);
+      color: #dbe7ff;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 0.88rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .summary {
+      margin-bottom: 18px;
+      padding: 14px;
+      background: #10192a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .summary-grid strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .topology {
+      background: var(--code);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #cfe0ff;
+      margin-bottom: 18px;
+      overflow-x: auto;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: rgba(110,168,254,.12);
+      color: var(--accent-2);
+      border: 1px solid rgba(110,168,254,.28);
+      margin-left: 8px;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .summary-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Ligolo Tunnel Command Builder</h1>
+      <p>
+        Enter the tunnel details below. The page validates required values and builds the commands for the operator,
+        pivot, routing, Ligolo console, verification, and cleanup steps. This page is entirely client-side and is suitable
+        for static hosting such as Cloudflare Pages.
+      </p>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Tunnel Configuration</h2>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="operatorOs">Operator OS</label>
+            <select id="operatorOs">
+              <option value="linux">Linux / Kali</option>
+              <option value="macos">macOS</option>
+              <option value="windows">Windows</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="pivotOs">Pivot OS</label>
+            <select id="pivotOs">
+              <option value="linux">Linux</option>
+              <option value="windows">Windows</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="operatorIp">Operator IP *</label>
+            <input id="operatorIp" placeholder="192.168.56.10" />
+            <span class="hint">IP address the pivot uses to reach the Ligolo proxy.</span>
+            <div class="error" id="operatorIpError"></div>
+          </div>
+
+          <div class="field">
+            <label for="ligoloPort">Ligolo Port *</label>
+            <input id="ligoloPort" type="number" min="1" max="65535" value="11601" />
+            <span class="hint">TCP listening port for the proxy.</span>
+            <div class="error" id="ligoloPortError"></div>
+          </div>
+
+          <div class="field">
+            <label for="pivotIp">Pivot IP</label>
+            <input id="pivotIp" placeholder="192.168.56.20" />
+            <span class="hint">Optional, used in the generated topology summary.</span>
+            <div class="error" id="pivotIpError"></div>
+          </div>
+
+          <div class="field">
+            <label for="pivotInternalIp">Pivot Internal IP</label>
+            <input id="pivotInternalIp" placeholder="10.10.20.10" />
+            <span class="hint">Optional, used for documentation/topology.</span>
+            <div class="error" id="pivotInternalIpError"></div>
+          </div>
+
+          <div class="field full">
+            <label for="remoteNetworks">Remote Network(s) *</label>
+            <textarea id="remoteNetworks" placeholder="10.10.20.0/24&#10;10.10.30.0/24"></textarea>
+            <span class="hint">One CIDR per line or comma-separated.</span>
+            <div class="error" id="remoteNetworksError"></div>
+          </div>
+
+          <div class="field">
+            <label for="testTarget">Test Target IP</label>
+            <input id="testTarget" placeholder="10.10.20.25" />
+            <span class="hint">Optional. If blank, verification commands use &lt;TARGET_IP&gt;.</span>
+            <div class="error" id="testTargetError"></div>
+          </div>
+
+          <div class="field">
+            <label for="testPort">Test TCP Port</label>
+            <input id="testPort" type="number" min="1" max="65535" value="445" />
+            <span class="hint">Used in the TCP connectivity test.</span>
+            <div class="error" id="testPortError"></div>
+          </div>
+
+          <div class="field">
+            <label for="certMode">Certificate Mode</label>
+            <select id="certMode">
+              <option value="selfcert">Self-signed / lab</option>
+              <option value="autocert">Let's Encrypt (autocert)</option>
+              <option value="managed">Managed certificate (provided files)</option>
+            </select>
+          </div>
+
+          <div class="field full cert-files">
+            <label for="certFile">TLS Certificate File</label>
+            <input id="certFile" placeholder="/path/to/cert.pem" />
+            <span class="hint">Used only in managed certificate mode.</span>
+            <div class="error" id="certFileError"></div>
+          </div>
+
+          <div class="field full cert-files">
+            <label for="keyFile">TLS Private Key File</label>
+            <input id="keyFile" placeholder="/path/to/key.pem" />
+            <span class="hint">Used only in managed certificate mode.</span>
+            <div class="error" id="keyFileError"></div>
+          </div>
+
+          <div class="field full selfcert-only">
+            <label for="fingerprint">Certificate Fingerprint</label>
+            <input id="fingerprint" placeholder="64 hex characters (optional)" />
+            <span class="hint">Optional. When set, the agent validates the self-signed certificate with -accept-fingerprint instead of -ignore-cert.</span>
+            <div class="error" id="fingerprintError"></div>
+          </div>
+
+          <div class="field">
+            <label for="tunName">TUN Interface</label>
+            <input id="tunName" value="ligolo" />
+            <span class="hint">Linux operator interface name (ignored on Windows/macOS).</span>
+            <div class="error" id="tunNameError"></div>
+          </div>
+
+          <div class="field full">
+            <label for="proxyPath">Proxy Binary / Command</label>
+            <input id="proxyPath" value="./proxy" />
+          </div>
+
+          <div class="field full">
+            <label for="agentPath">Agent Binary / Command</label>
+            <input id="agentPath" value="./agent" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="generateBtn">Generate Commands</button>
+          <button class="secondary" id="downloadReportBtn" disabled>Download Steps Taken</button>
+          <button class="secondary" id="exampleBtn">Load Example</button>
+          <button class="danger-btn" id="clearBtn">Clear</button>
+        </div>
+
+        <div id="formStatus" class="status"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Generated Steps</h2>
+        <div id="output" class="output-empty">
+          Complete the required fields and select <strong>Generate Commands</strong>.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const fields = {
+      operatorOs: $("operatorOs"),
+      pivotOs: $("pivotOs"),
+      operatorIp: $("operatorIp"),
+      ligoloPort: $("ligoloPort"),
+      pivotIp: $("pivotIp"),
+      pivotInternalIp: $("pivotInternalIp"),
+      remoteNetworks: $("remoteNetworks"),
+      testTarget: $("testTarget"),
+      testPort: $("testPort"),
+      certMode: $("certMode"),
+      certFile: $("certFile"),
+      keyFile: $("keyFile"),
+      fingerprint: $("fingerprint"),
+      tunName: $("tunName"),
+      proxyPath: $("proxyPath"),
+      agentPath: $("agentPath")
+    };
+
+    let latestReportText = "";
+
+    function updateCertFields() {
+      const mode = fields.certMode.value;
+      document.querySelectorAll(".cert-files").forEach(el => {
+        el.style.display = mode === "managed" ? "" : "none";
+      });
+      document.querySelectorAll(".selfcert-only").forEach(el => {
+        el.style.display = mode === "selfcert" ? "" : "none";
+      });
+    }
+
+    fields.certMode.addEventListener("change", updateCertFields);
+    updateCertFields();
+
+    function buildReportNarrative(config) {
+      const {
+        operatorOs, pivotOs, operatorIp, port, pivotIp, pivotInternalIp,
+        networks, target, testPort, tun, certMode
+      } = config;
+
+      const operatorLabel = operatorOs === "linux" ? "Linux/Kali" :
+                            operatorOs === "macos" ? "macOS" : "Windows";
+      const pivotLabel = pivotOs === "windows" ? "Windows" : "Linux";
+      const certLabel = certMode === "selfcert" ? "a self-signed lab certificate" :
+                        certMode === "autocert" ? "an automatically requested Let's Encrypt certificate" :
+                        "a managed certificate supplied with --certfile/--keyfile";
+      const fingerprintNote = config.fingerprint
+        ? ` The agent pinned the proxy's self-signed certificate fingerprint rather than disabling validation.`
+        : "";
+      const pivotText = pivotIp === "<PIVOT_IP>" ? "the designated pivot system" : `the pivot system at ${pivotIp}`;
+      const internalText = pivotInternalIp === "<PIVOT_INTERNAL_IP>"
+        ? "its internal network interface"
+        : `its internal interface at ${pivotInternalIp}`;
+      const targetText = target === "<TARGET_IP>" ? "a designated host on the routed network" : target;
+
+      return `Ligolo-ng Tunnel Establishment - Steps Taken
+================================================
+
+Engagement Activity
+-------------------
+The tester first verified the tunnel configuration and identified ${operatorIp} as the ${operatorLabel} operator system address reachable by ${pivotText}. The tester configured TCP port ${port} for the Ligolo-ng proxy connection.
+
+The tester identified the remote network scope available through the pivot as ${networks.join(", ")}. The pivot was documented as a ${pivotLabel} system using ${internalText} to reach the internal lab network.
+
+The tester then started the Ligolo-ng proxy on the operator system and configured it to listen for the pivot connection on TCP port ${port}. The proxy was configured to use ${certLabel}.
+
+Next, the tester started the Ligolo-ng agent on ${pivotText} and directed the agent to establish an outbound connection to ${operatorIp}:${port}.${fingerprintNote} The tester verified that the agent successfully established a session with the Ligolo-ng proxy.
+
+After the agent connected, the tester selected the corresponding Ligolo-ng session and reviewed the interfaces visible from the pivot. This step was used to verify that the expected internal network path was available before routing operator traffic through the tunnel.
+
+The tester then prepared the operator-side tunnel interface${operatorOs === "linux" ? ` named "${tun}"` : ""} and configured routes for the following remote network scope:
+
+${networks.map(n => `- ${n}`).join("\n")}
+
+The tester started the Ligolo-ng tunnel for the selected pivot session. This established the routed path from the operator system, through the Ligolo-ng tunnel, to the internal network reachable from the pivot.
+
+The tester then verified the operator routing configuration and confirmed that traffic destined for the remote assessment network was directed through the tunnel interface rather than the operator's normal network path.
+
+Connectivity validation was performed against ${targetText}${testPort ? ` using TCP port ${testPort}` : ""}. The tester used this validation to confirm that traffic could traverse the Ligolo-ng tunnel and reach services on the remote network.
+
+Once connectivity was established, the tester used standard assessment tooling through the routed tunnel. The tools addressed internal systems normally while the operator routing table transparently directed applicable traffic through Ligolo-ng.
+
+At the completion of tunnel-related testing, the tester removed the temporary remote-network routes and tunnel interface configuration from the operator system.
+
+Configuration Summary
+---------------------
+Operator OS: ${operatorLabel}
+Operator IP: ${operatorIp}
+Pivot OS: ${pivotLabel}
+Pivot IP: ${pivotIp}
+Pivot Internal IP: ${pivotInternalIp}
+Ligolo Proxy Port: ${port}
+Tunnel Interface: ${tun}
+Remote Network(s): ${networks.join(", ")}
+Validation Target: ${target}
+Validation TCP Port: ${testPort}
+Certificate Mode: ${certMode === "selfcert" ? "Self-signed / lab" : certMode === "autocert" ? "Let's Encrypt (autocert)" : "Managed certificate (provided files)"}
+Pinned Fingerprint: ${config.fingerprint ? "Yes" : "No"}
+
+Reporting Note
+--------------
+This activity established a routed Ligolo-ng tunnel through the designated pivot system so the tester could validate connectivity to the authorized internal lab network and perform assessment activities through the pivot path.
+`;
+    }
+
+    function downloadReport() {
+      if (!latestReportText) return;
+      const blob = new Blob([latestReportText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `ligolo-steps-taken-${stamp}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function isIPv4(value) {
+      const parts = value.trim().split(".");
+      if (parts.length !== 4) return false;
+      return parts.every(part => {
+        if (!/^\d+$/.test(part)) return false;
+        const n = Number(part);
+        return n >= 0 && n <= 255 && String(n) === String(Number(part));
+      });
+    }
+
+    function isCIDR(value) {
+      const parts = value.trim().split("/");
+      if (parts.length !== 2) return false;
+      if (!isIPv4(parts[0])) return false;
+      const mask = Number(parts[1]);
+      return Number.isInteger(mask) && mask >= 0 && mask <= 32;
+    }
+
+    function cidrToNetworkAndMask(cidr) {
+      const [addr, prefixStr] = cidr.trim().split("/");
+      const prefix = Number(prefixStr);
+      const maskBits = prefix === 0 ? 0 : (0xFFFFFFFF << (32 - prefix)) >>> 0;
+      const mask = [
+        (maskBits >>> 24) & 255,
+        (maskBits >>> 16) & 255,
+        (maskBits >>> 8) & 255,
+        maskBits & 255
+      ].join(".");
+      return { network: addr, mask };
+    }
+
+    function isValidPort(value) {
+      const n = Number(value);
+      return Number.isInteger(n) && n >= 1 && n <= 65535;
+    }
+
+    function isSafeInterfaceName(value) {
+      return /^[A-Za-z0-9_.-]{1,32}$/.test(value);
+    }
+
+    function setError(id, message) {
+      const el = $(id);
+      const input = $(id.replace("Error", ""));
+      el.textContent = message || "";
+      if (input) {
+        input.classList.toggle("invalid", Boolean(message));
+      }
+    }
+
+    function clearErrors() {
+      [
+        "operatorIpError",
+        "ligoloPortError",
+        "pivotIpError",
+        "pivotInternalIpError",
+        "remoteNetworksError",
+        "testTargetError",
+        "testPortError",
+        "certFileError",
+        "keyFileError",
+        "fingerprintError",
+        "tunNameError"
+      ].forEach(id => setError(id, ""));
+    }
+
+    function parseNetworks(value) {
+      return value
+        .split(/[\n,]+/)
+        .map(v => v.trim())
+        .filter(Boolean);
+    }
+
+    function validate() {
+      clearErrors();
+      let ok = true;
+
+      if (!fields.operatorIp.value.trim()) {
+        setError("operatorIpError", "Operator IP is required.");
+        ok = false;
+      } else if (!isIPv4(fields.operatorIp.value)) {
+        setError("operatorIpError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      if (!fields.ligoloPort.value.trim()) {
+        setError("ligoloPortError", "Ligolo port is required.");
+        ok = false;
+      } else if (!isValidPort(fields.ligoloPort.value)) {
+        setError("ligoloPortError", "Port must be between 1 and 65535.");
+        ok = false;
+      }
+
+      if (fields.pivotIp.value.trim() && !isIPv4(fields.pivotIp.value)) {
+        setError("pivotIpError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      if (fields.pivotInternalIp.value.trim() && !isIPv4(fields.pivotInternalIp.value)) {
+        setError("pivotInternalIpError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      const networks = parseNetworks(fields.remoteNetworks.value);
+      if (networks.length === 0) {
+        setError("remoteNetworksError", "At least one remote CIDR is required.");
+        ok = false;
+      } else {
+        const bad = networks.filter(n => !isCIDR(n));
+        if (bad.length) {
+          setError("remoteNetworksError", "Invalid CIDR value(s): " + bad.join(", "));
+          ok = false;
+        }
+      }
+
+      if (fields.testTarget.value.trim() && !isIPv4(fields.testTarget.value)) {
+        setError("testTargetError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      if (fields.testPort.value.trim() && !isValidPort(fields.testPort.value)) {
+        setError("testPortError", "Port must be between 1 and 65535.");
+        ok = false;
+      }
+
+      const certMode = fields.certMode.value;
+      if (certMode === "managed") {
+        if (!fields.certFile.value.trim()) {
+          setError("certFileError", "Certificate file is required in managed mode.");
+          ok = false;
+        }
+        if (!fields.keyFile.value.trim()) {
+          setError("keyFileError", "Private key file is required in managed mode.");
+          ok = false;
+        }
+      }
+
+      if (fields.fingerprint.value.trim() && !/^[0-9a-fA-F]{64}$/.test(fields.fingerprint.value.trim())) {
+        setError("fingerprintError", "Fingerprint must be 64 hex characters.");
+        ok = false;
+      }
+
+      if (fields.operatorOs.value === "linux") {
+        if (!fields.tunName.value.trim()) {
+          setError("tunNameError", "TUN interface name is required.");
+          ok = false;
+        } else if (!isSafeInterfaceName(fields.tunName.value.trim())) {
+          setError("tunNameError", "Use only letters, numbers, underscore, dash, or period.");
+          ok = false;
+        }
+      }
+
+      return ok;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function cmdSection(title, body, key) {
+      return `
+        <section class="cmd-section">
+          <div class="cmd-head">
+            <div class="cmd-title">${escapeHtml(title)}</div>
+            <div class="cmd-actions">
+              <label class="cmd-check">
+                <input type="checkbox" class="step-check" data-step="${key}" />
+                <span>Done</span>
+              </label>
+              <button class="copy-btn" data-copy="${key}">Copy</button>
+            </div>
+          </div>
+          <pre id="${key}">${escapeHtml(body)}</pre>
+        </section>
+      `;
+    }
+
+    function updateProgress() {
+      const checks = document.querySelectorAll(".step-check");
+      const total = checks.length;
+      const done = document.querySelectorAll(".step-check:checked").length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const fill = $("progressFill");
+      const text = $("progressText");
+      if (fill) fill.style.width = pct + "%";
+      if (text) text.textContent = `${done} / ${total} steps completed (${pct}%)`;
+    }
+
+    function generate() {
+      const status = $("formStatus");
+
+      if (!validate()) {
+        status.className = "status error-box";
+        status.textContent = "Please correct the highlighted fields before generating commands.";
+        latestReportText = "";
+        $("downloadReportBtn").disabled = true;
+        $("output").innerHTML = '<div class="output-empty">Configuration contains validation errors.</div>';
+        return;
+      }
+
+      status.className = "status ok-box";
+      status.textContent = "Configuration is valid. Commands generated below.";
+
+      const operatorOs = fields.operatorOs.value;
+      const pivotOs = fields.pivotOs.value;
+      const operatorIp = fields.operatorIp.value.trim();
+      const port = fields.ligoloPort.value.trim();
+      const pivotIp = fields.pivotIp.value.trim() || "<PIVOT_IP>";
+      const pivotInternalIp = fields.pivotInternalIp.value.trim() || "<PIVOT_INTERNAL_IP>";
+      const networks = parseNetworks(fields.remoteNetworks.value);
+      const target = fields.testTarget.value.trim() || "<TARGET_IP>";
+      const testPort = fields.testPort.value.trim() || "445";
+      const tun = fields.tunName.value.trim();
+      let proxy = fields.proxyPath.value.trim() || "./proxy";
+      let agent = fields.agentPath.value.trim() || "./agent";
+      const certMode = fields.certMode.value;
+      const certFile = fields.certFile.value.trim();
+      const keyFile = fields.keyFile.value.trim();
+      const fingerprint = fields.fingerprint.value.trim();
+
+      if (operatorOs === "windows" && proxy === "./proxy") proxy = ".\\proxy.exe";
+      if (pivotOs === "windows" && agent === "./agent") agent = ".\\agent.exe";
+
+      latestReportText = buildReportNarrative({
+        operatorOs, pivotOs, operatorIp, port, pivotIp, pivotInternalIp,
+        networks, target, testPort, tun, certMode, fingerprint
+      });
+      $("downloadReportBtn").disabled = false;
+
+      let proxyCommand = `${proxy}`;
+      if (certMode === "selfcert") {
+        proxyCommand += ` -selfcert`;
+      } else if (certMode === "autocert") {
+        proxyCommand += ` -autocert`;
+      } else if (certMode === "managed") {
+        proxyCommand += ` -certfile ${certFile} -keyfile ${keyFile}`;
+      }
+      proxyCommand += ` -laddr 0.0.0.0:${port}`;
+
+      let agentCommand;
+      if (pivotOs === "windows") {
+        agentCommand = `${agent} -connect ${operatorIp}:${port}`;
+      } else {
+        agentCommand = `chmod +x ${agent}\n${agent} -connect ${operatorIp}:${port}`;
+      }
+
+      if (certMode === "selfcert") {
+        agentCommand += fingerprint ? ` -accept-fingerprint ${fingerprint}` : ` -ignore-cert`;
+      }
+
+      let tunCommands = "";
+      let routeCommands = "";
+      let routeVerify = "";
+      let cleanupCommands = "";
+
+      if (operatorOs === "linux") {
+        tunCommands =
+`sudo ip tuntap add user "$(whoami)" mode tun ${tun}
+sudo ip link set ${tun} up
+ip addr show ${tun}`;
+
+        routeCommands = networks
+          .map(net => `sudo ip route add ${net} dev ${tun}`)
+          .join("\n");
+
+        routeVerify =
+`ip route
+ip route get ${target}`;
+
+        cleanupCommands =
+networks.map(net => `sudo ip route del ${net} dev ${tun}`).join("\n") +
+`\nsudo ip link set ${tun} down
+sudo ip tuntap del mode tun ${tun}`;
+      } else if (operatorOs === "macos") {
+        tunCommands =
+`# Ligolo TUN setup differs on macOS.
+# Create/identify the TUN interface supported by your Ligolo/macOS setup,
+# then substitute its real interface name below.`;
+
+        routeCommands = networks
+          .map(net => `sudo route -n add -net ${net} -interface <TUN_INTERFACE>`)
+          .join("\n");
+
+        routeVerify =
+`netstat -rn
+route -n get ${target}`;
+
+        cleanupCommands = networks
+          .map(net => `sudo route -n delete -net ${net}`)
+          .join("\n");
+      } else {
+        tunCommands =
+`# Windows operator:
+# Ensure Ligolo's required tunnel adapter is installed and available.
+# Use the adapter/interface name created for your Ligolo setup.`;
+
+        routeCommands = networks
+          .map(net => {
+            const { network, mask } = cidrToNetworkAndMask(net);
+            return `route ADD ${network} MASK ${mask} 0.0.0.0 IF <INTERFACE_IDX>`;
+          })
+          .join("\n");
+
+        routeVerify =
+`route print
+Test-NetConnection ${target} -Port ${testPort}`;
+
+        cleanupCommands =
+`# Remove the routes added above (adjust if a different gateway was used).
+` + networks
+          .map(net => `route DELETE ${cidrToNetworkAndMask(net).network}`)
+          .join("\n");
+      }
+
+      let ligoloConsole =
+`session
+ifconfig
+start`;
+
+      let verifyCommands = operatorOs === "windows"
+        ? `Test-NetConnection ${target} -Port ${testPort}`
+        : `ping -c 3 ${target}
+nc -vz ${target} ${testPort}
+${operatorOs === "linux" ? `ip route get ${target}` : `route -n get ${target}`}`;
+
+      let toolExamples = operatorOs === "windows"
+        ? `# Examples after routing is confirmed
+curl http://${target}/`
+        : `# Examples after routing is confirmed
+nmap -sT -Pn ${target}
+curl http://${target}/
+nc -vz ${target} ${testPort}`;
+
+      const hostHeader = (label, ip, os) =>
+        `${os === "windows" ? "REM" : "#"} Run on ${label} (${ip})\n`;
+
+      proxyCommand = hostHeader("Operator", operatorIp, operatorOs) + proxyCommand;
+      agentCommand = hostHeader("Pivot", pivotIp, pivotOs) + agentCommand;
+      tunCommands = hostHeader("Operator", operatorIp, operatorOs) + tunCommands;
+      routeCommands = hostHeader("Operator", operatorIp, operatorOs) + routeCommands;
+      ligoloConsole = hostHeader("Operator — Ligolo proxy console", operatorIp, operatorOs) + ligoloConsole;
+      routeVerify = hostHeader("Operator", operatorIp, operatorOs) + routeVerify;
+      verifyCommands = hostHeader("Operator", operatorIp, operatorOs) + verifyCommands;
+      toolExamples = hostHeader("Operator", operatorIp, operatorOs) + toolExamples;
+      cleanupCommands = hostHeader("Operator + Pivot", `${operatorIp} + ${pivotIp}`, operatorOs) + cleanupCommands;
+
+      const summaryHtml = `
+        <div class="summary">
+          <div class="summary-grid">
+            <div><strong>Operator:</strong> ${escapeHtml(operatorIp)}</div>
+            <div><strong>Ligolo Port:</strong> ${escapeHtml(port)}</div>
+            <div><strong>Pivot:</strong> ${escapeHtml(pivotIp)}</div>
+            <div><strong>Pivot Internal:</strong> ${escapeHtml(pivotInternalIp)}</div>
+            <div><strong>Remote Network(s):</strong> ${escapeHtml(networks.join(", "))}</div>
+            <div><strong>Test Target:</strong> ${escapeHtml(target)}</div>
+          </div>
+        </div>
+      `;
+
+      const topology = `
+        <div class="topology">${escapeHtml(
+`${operatorIp}
+   |
+   | Ligolo TLS ${port}/tcp
+   v
+${pivotIp}
+${pivotInternalIp}
+   |
+   v
+${networks.join("\n")}`
+        )}</div>
+      `;
+
+      const progressHtml = `
+        <div class="progress-wrap">
+          <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+          <div class="progress-text" id="progressText">0 / 9 steps completed (0%)</div>
+        </div>
+      `;
+
+      $("output").innerHTML =
+        summaryHtml +
+        topology +
+        progressHtml +
+        cmdSection("1. Operator — Start Ligolo Proxy", proxyCommand, "cmdProxy") +
+        cmdSection("2. Pivot — Start Ligolo Agent", agentCommand, "cmdAgent") +
+        cmdSection("3. Operator — Create / Verify Tunnel Interface", tunCommands, "cmdTun") +
+        cmdSection("4. Operator — Add Remote Routes", routeCommands, "cmdRoutes") +
+        cmdSection("5. Operator — Ligolo Console: Select Session and Start Tunnel", ligoloConsole, "cmdConsole") +
+        cmdSection("6. Operator — Verify Routing", routeVerify, "cmdRouteVerify") +
+        cmdSection("7. Operator — Test Connectivity", verifyCommands, "cmdVerify") +
+        cmdSection("8. Operator — Example Routed Tool Usage", toolExamples, "cmdTools") +
+        cmdSection("9. Operator + Pivot — Cleanup", cleanupCommands, "cmdCleanup");
+
+      document.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-copy");
+          const text = $(id).innerText;
+          try {
+            await navigator.clipboard.writeText(text);
+            const original = btn.textContent;
+            btn.textContent = "Copied";
+            setTimeout(() => btn.textContent = original, 1200);
+          } catch (e) {
+            btn.textContent = "Copy failed";
+          }
+        });
+      });
+
+      document.querySelectorAll(".step-check").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const section = cb.closest(".cmd-section");
+          if (section) section.classList.toggle("done", cb.checked);
+          updateProgress();
+        });
+      });
+      updateProgress();
+    }
+
+    $("generateBtn").addEventListener("click", generate);
+    $("downloadReportBtn").addEventListener("click", downloadReport);
+
+    $("exampleBtn").addEventListener("click", () => {
+      fields.operatorOs.value = "linux";
+      fields.pivotOs.value = "linux";
+      fields.operatorIp.value = "192.168.56.10";
+      fields.ligoloPort.value = "11601";
+      fields.pivotIp.value = "192.168.56.20";
+      fields.pivotInternalIp.value = "10.10.20.10";
+      fields.remoteNetworks.value = "10.10.20.0/24";
+      fields.testTarget.value = "10.10.20.25";
+      fields.testPort.value = "445";
+      fields.certMode.value = "selfcert";
+      fields.certFile.value = "";
+      fields.keyFile.value = "";
+      fields.fingerprint.value = "";
+      updateCertFields();
+      fields.tunName.value = "ligolo";
+      fields.proxyPath.value = "./proxy";
+      fields.agentPath.value = "./agent";
+      generate();
+    });
+
+    $("clearBtn").addEventListener("click", () => {
+      fields.operatorIp.value = "";
+      fields.ligoloPort.value = "11601";
+      fields.pivotIp.value = "";
+      fields.pivotInternalIp.value = "";
+      fields.remoteNetworks.value = "";
+      fields.testTarget.value = "";
+      fields.testPort.value = "445";
+      fields.certMode.value = "selfcert";
+      fields.certFile.value = "";
+      fields.keyFile.value = "";
+      fields.fingerprint.value = "";
+      updateCertFields();
+      fields.tunName.value = "ligolo";
+      fields.proxyPath.value = "./proxy";
+      fields.agentPath.value = "./agent";
+      clearErrors();
+      latestReportText = "";
+      $("downloadReportBtn").disabled = true;
+      $("formStatus").className = "status";
+      $("formStatus").textContent = "";
+      $("output").innerHTML = '<div class="output-empty">Complete the required fields and select <strong>Generate Commands</strong>.</div>';
+    });
+  </script>
+</body>
+</html>
